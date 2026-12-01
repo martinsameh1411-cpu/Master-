@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>محاكي مستر مصطفى - الحياة الشعبية</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { margin: 0; overflow: hidden; background: #111; color: #fff; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  /* HUD & Top Bar */
+  #hud { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 10; flex-wrap: wrap; gap: 6px; }
+  .badge { background: rgba(0,0,0,0.75); border: 1px solid #444; padding: 6px 12px; border-radius: 20px; font-size: 13px; display: flex; gap: 8px; align-items: center; pointer-events: auto; backdrop-filter: blur(4px); }
+  .money { color: #2ecc71; font-weight: bold; }
+  #gps-banner { position: fixed; top: 55px; left: 50%; transform: translateX(-50%); background: rgba(15, 35, 70, 0.92); border: 1px solid #3498db; padding: 8px 18px; border-radius: 12px; font-size: 13px; display: none; z-index: 10; text-align: center; max-width: 92%; }
+
+  /* Controls */
+  #joy-zone { position: fixed; bottom: 20px; left: 20px; width: 120px; height: 120px; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.28); border-radius: 50%; z-index: 15; touch-action: none; }
+  #joy-knob { position: absolute; top: 35px; left: 35px; width: 50px; height: 50px; background: rgba(255,255,255,0.55); border-radius: 50%; pointer-events: none; }
+
+  #right-btns { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 15; align-items: flex-end; }
+  .action-row { display: flex; gap: 10px; }
+  .btn-circle { width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.75); color: #fff; font-size: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+  .btn-circle:active { transform: scale(0.92); background: rgba(255,255,255,0.2); }
+  #interact-btn { width: auto; padding: 0 18px; border-radius: 28px; background: #e67e22; border-color: #f39c12; font-size: 14px; font-weight: bold; display: none; }
+
+  /* Modals */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; z-index: 30; padding: 15px; }
+  .modal-box { background: #1e2229; border: 1px solid #3a3f4b; border-radius: 16px; width: 100%; max-width: 460px; max-height: 85vh; overflow-y: auto; padding: 18px; position: relative; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; padding-bottom: 10px; margin-bottom: 12px; }
+  .close-btn { background: #e74c3c; border: none; color: #fff; width: 30px; height: 30px; border-radius: 50%; font-weight: bold; cursor: pointer; }
+
+  /* Phone UI */
+  .phone-frame { background: #0f172a; border: 4px solid #334155; border-radius: 28px; width: 310px; padding: 15px; color: #fff; }
+  .app-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 15px; }
+  .app-icon { background: #1e293b; border-radius: 14px; padding: 14px 8px; text-align: center; cursor: pointer; font-size: 13px; border: 1px solid #334155; }
+  .app-icon span { display: block; font-size: 24px; margin-bottom: 4px; }
+
+  /* UI Elements */
+  button.ui-btn { background: #2980b9; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; margin: 4px 0; width: 100%; }
+  button.ui-btn.green { background: #27ae60; }
+  button.ui-btn.orange { background: #d35400; }
+  input.ui-input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #444; background: #111; color: #fff; margin: 6px 0; font-size: 14px; }
+  .list-item { background: #272c35; padding: 10px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+  /* Grading Sheet */
+  .exam-paper { background: #fdfbf7; color: #111; padding: 15px; border-radius: 8px; border: 2px solid #ccc; }
+  .q-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed #bbb; }
+  .mark-box { width: 34px; height: 34px; border: 2px solid #333; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; cursor: pointer; background: #fff; }
+
+  /* Toast */
+  #toast { position: fixed; top: 100px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.88); color: #f1c40f; padding: 10px 20px; border-radius: 20px; font-size: 14px; z-index: 50; display: none; border: 1px solid #f1c40f; text-align: center; max-width: 90%; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+<div id="hud">
+  <div class="badge">
+    <span id="time-display">☀️ 08:00 ص</span>
+    <span>|</span>
+    <span id="loc-display">🏠 شقة مستر مصطفى (دور 11)</span>
+  </div>
+  <div class="badge">
+    <span class="money">💵 <span id="cash-val">5,000</span> ج</span>
+    <span>|</span>
+    <span>🥩 <span id="meat-val">0</span></span>
+    <span>🥦 <span id="veg-val">0</span></span>
+  </div>
+</div>
+
+<div id="gps-banner">🧭 GPS: متجه إلى المدرسة الابتدائية بنين</div>
+<div id="toast"></div>
+
+<div id="joy-zone"><div id="joy-knob"></div></div>
+
+<div id="right-btns">
+  <button id="interact-btn" class="btn-circle" onclick="triggerInteract()">تفاعل</button>
+  <div class="action-row">
+    <button class="btn-circle" onclick="openTalkModal()" title="تكلم">💬</button>
+    <button class="btn-circle" onclick="openWallet()" title="المحفظة">👛</button>
+    <button class="btn-circle" onclick="openPhone()" title="الموبايل">📱</button>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="main-modal" class="modal">
+  <div class="modal-box" id="modal-content"></div>
+</div>
+
+<script>
+// ================= GAME STATE =================
+const state = {
+  cash: 5000,
+  safeMoney: 10000000,
+  visaBalance: 3000000,
+  visaInHand: false,
+  meatKg: 0,
+  vegKg: 0,
+  location: 'apt11', // apt11, hall11, apt10, street, school
+  inCar: false,
+  ownedVehicles: [{ name: 'كارياسو (Kariaso)', speed: 0.45, color: 0x3498db }],
+  currentVehicle: 0,
+  gpsTarget: null,
+  timeMinutes: 480,
+  isNight: false,
+  tvChannel: 0,
+  contacts: [
+    { name: 'مراتي منال', role: 'wife', voice: 'female', number: '0101111111' },
+    { name: 'ابني محمد (14 سنة)', role: 'son', voice: 'young', number: '0102222222' },
+    { name: 'عم علي (دور 11)', role: 'neighbor', voice: 'old_man', number: '0103333333' },
+    { name: 'المديرة عفاف', role: 'principal', voice: 'female', number: '0104444444' },
+    { name: 'أبويا (دور 10)', role: 'father', voice: 'old_man', number: '0105555555' },
+    { name: 'أمي (دور 10)', role: 'mother', voice: 'old_woman', number: '0106666666' },
+    { name: 'صاحبي محمد', role: 'friend', voice: 'young', number: '0111111111' },
+    { name: 'صاحبي أحمد', role: 'friend', voice: 'young', number: '0112222222' },
+    { name: 'صاحبي يوسف', role: 'friend', voice: 'young', number: '0113333333' },
+    { name: 'صاحبي مروان', role: 'friend', voice: 'young', number: '0114444444' }
+  ]
+};
+
+const tvPrograms = [
+  "📺 قناة الأخبار: عاجل.. الوزير يعلن إلغاء تقييمات شهر نوفمبر بسبب الرواسب الجوية والأمطار!",
+  "🎬 قناة الأفلام: فيلم شعبي كوميدي شغال دلوقتي...",
+  "🧸 قناة الكرتون: كرتون الأطفال شغال ويزن الصغير بيضحك!"
+];
+
+// ================= VOICE & TOAST =================
+function speak(text, voiceType = 'young') {
+  showToast(`🗣️ ${text}`);
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'ar-EG';
+    if (voiceType === 'old_man') { utter.pitch = 0.65; utter.rate = 0.82; }
+    else if (voiceType === 'old_woman') { utter.pitch = 1.15; utter.rate = 0.82; }
+    else if (voiceType === 'female') { utter.pitch = 1.32; utter.rate = 1.0; }
+    else if (voiceType === 'gps') { utter.pitch = 1.1; utter.rate = 1.05; }
+    else { utter.pitch = 0.95; utter.rate = 1.0; }
+    window.speechSynthesis.speak(utter);
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.innerText = msg;
+  t.style.display = 'block';
+  clearTimeout(window.toastTimer);
+  window.toastTimer = setTimeout(() => t.style.display = 'none', 3800);
+}
+
+// ================= THREE.JS 3D ENGINE =================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 30, 120);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+const dirLight = new THREE.DirectionalLight(0xfff5e0, 0.8);
+dirLight.position.set(30, 50, 20);
+scene.add(dirLight);
+
+const worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
+// Player (Mr. Mostafa)
+const playerGroup = new THREE.Group();
+const torso = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.45), new THREE.MeshLambertMaterial({ color: 0x2c3e50 }));
+torso.position.y = 1.1;
+const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
+head.position.y = 2.0;
+playerGroup.add(torso, head);
+scene.add(playerGroup);
+
+// Realistic-proportioned Car / Moto Mesh
+const carGroup = new THREE.Group();
+function buildCarMesh(colorHex, isMoto = false) {
+  carGroup.clear();
+  if (isMoto) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 2.2), new THREE.MeshLambertMaterial({ color: colorHex }));
+    frame.position.y = 0.75;
+    const rider = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.1, 0.4), new THREE.MeshLambertMaterial({ color: 0x2c3e50 }));
+    rider.position.set(0, 1.4, -0.2);
+    carGroup.add(frame, rider);
+  } else {
+    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.65, 4.3), new THREE.MeshLambertMaterial({ color: colorHex }));
+    lowerBody.position.y = 0.65;
+    const upperCabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.62, 2.1), new THREE.MeshLambertMaterial({ color: 0x263238 }));
+    upperCabin.position.set(0, 1.25, -0.15);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 1.0), new THREE.MeshLambertMaterial({ color: colorHex }));
+    hood.position.set(0, 0.98, 1.3);
+    carGroup.add(lowerBody, upperCabin, hood);
+  }
+  const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 14);
+  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+  const positions = isMoto ? [[0, 1.0], [0, -1.0]] : [[-1.02, 1.3], [1.02, 1.3], [-1.02, -1.3], [1.02, -1.3]];
+  positions.forEach(([wx, wz]) => {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(wx, 0.38, wz);
+    carGroup.add(w);
+  });
+}
+buildCarMesh(0x3498db, false);
+carGroup.visible = false;
+scene.add(carGroup);
+
+let interactables = [];
+let trafficCars = [];
+
+function addBox(w, h, d, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+  m.position.set(x, y, z);
+  worldGroup.add(m);
+  return m;
+}
+
+function addNPC(name, voice, color, x, z, greetText) {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.45), new THREE.MeshLambertMaterial({ color }));
+  b.position.y = 1.1;
+  const h = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
+  h.position.y = 2.0;
+  g.add(b, h);
+  g.position.set(x, 0, z);
+  worldGroup.add(g);
+  interactables.push({ x, z, radius: 2.5, label: `كلم ${name}`, action: () => talkToNPC(name, voice, greetText) });
+}
+
+// ================= SCENES =================
+function loadZone(zoneName, px = 0, pz = 0) {
+  worldGroup.clear();
+  interactables = [];
+  trafficCars = [];
+  state.location = zoneName;
+  state.inCar = false;
+  carGroup.visible = false;
+  playerGroup.visible = true;
+  playerGroup.position.set(px, 0, pz);
+
+  if (zoneName === 'apt11') {
+    document.getElementById('loc-display').innerText = '🏠 شقة مستر مصطفى (دور 11)';
+    addBox(16, 0.2, 16, 0xd7ccc8, 0, 0, 0);
+    addBox(16, 4, 0.3, 0xffe0b2, 0, 2, -8);
+    addBox(0.3, 4, 16, 0xffe0b2, -8, 2, 0);
+    addBox(0.3, 4, 16, 0xffe0b2, 8, 2, 0);
+    // TV
+    addBox(2.5, 1.4, 0.2, 0x111111, 0, 1.8, -7.6);
+    interactables.push({ x: 0, z: -6.4, radius: 2.5, label: '📺 التلفزيون', action: useTV });
+    // Dining Table
+    addBox(3, 0.8, 1.8, 0x6d4c41, -4, 0.4, -2);
+    interactables.push({ x: -4, z: -2, radius: 2.5, label: '🍽️ السفرة (أكل)', action: () => speak('تسلم إيدك يا منال، الغدا تحفة!', 'young') });
+    // Bed
+    addBox(2.5, 0.7, 3, 0x3f51b5, 5, 0.35, -5);
+    interactables.push({ x: 5, z: -5, radius: 2.5, label: '🛏️ السرير (نوم)', action: sleepAction });
+    // Safe
+    addBox(1.2, 1.4, 1.2, 0x455a64, 6.5, 0.7, 2);
+    interactables.push({ x: 6.5, z: 2, radius: 2.2, label: '🔐 الخزنة', action: openSafeModal });
+    // Door
+    addBox(1.6, 2.6, 0.3, 0x5d4037, 0, 1.3, 7.8);
+    interactables.push({ x: 0, z: 6.8, radius: 2.2, label: '🔑 افتح الباب بالمفتاح (دور 11)', action: () => { speak('تم فتح الباب بالمفتاح', 'young'); loadZone('hall11', -2, 2); } });
+
+    addNPC('مراتي منال', 'female', 0xe91e63, -4, -4, 'حمد الله على السلامة يا مصطفى، الغدا جاهز ويزن نايم.');
+    addNPC('ابني محمد (14 سنة)', 'young', 0x2196f3, -6, 3, 'ثانية واحدة يا بابا بكسب الجيم وبعدين هقوم أذاكر.');
+  }
+  else if (zoneName === 'hall11') {
+    document.getElementById('loc-display').innerText = '🏢 الدور 11 (شقتك وعم علي)';
+    addBox(12, 0.2, 10, 0xbdbdbd, 0, 0, 0);
+    addBox(1.6, 2.6, 0.3, 0x5d4037, -3, 1.3, -4.8);
+    interactables.push({ x: -3, z: -3.8, radius: 2.2, label: '🏠 دخول شقة مستر مصطفى', action: () => loadZone('apt11', 0, 6) });
+    addBox(1.6, 2.6, 0.3, 0x4e342e, 3, 1.3, -4.8);
+    addNPC('عم علي', 'old_man', 0x795548, 3, -3.4, 'أهلاً يا مستر مصطفى يا ابني! إزيك وإزاي الأولاد؟');
+    addBox(2.2, 2.8, 0.4, 0x607d8b, 0, 1.4, 4.8);
+    interactables.push({ x: 0, z: 3.8, radius: 2.5, label: '🛗 الأسانسير', action: openElevator });
+  }
+  else if (zoneName === 'apt10') {
+    document.getElementById('loc-display').innerText = '🏠 الدور 10 (أبويا وأمي)';
+    addBox(14, 0.2, 14, 0xd7ccc8, 0, 0, 0);
+    addNPC('أبويا الحاج', 'old_man', 0x546e7a, -2, -2, 'تعالى يا مصطفى يا ابني، عامل إيه في الشغل؟');
+    addNPC('أمي الحاجة', 'old_woman', 0x8e24aa, 2, -2, 'نورت يا حبيبي، يلا اتغدى معانا.');
+    interactables.push({ x: 0, z: 5.5, radius: 2.5, label: '🛗 الأسانسير', action: openElevator });
+  }
+  else if (zoneName === 'street') {
+    document.getElementById('loc-display').innerText = '🏙️ الشارع الشعبي';
+    addBox(130, 0.1, 130, 0x555555, 0, -0.05, 0);
+    addBox(14, 0.2, 130, 0x9e9e9e, 0, 0, 0); // شارع رئيسي بزحمة وإشارات
+    addBox(80, 0.18, 10, 0x757575, 35, 0.01, -15); // فرع هادي بدون إشارات
+
+    // Traffic light in busy area
+    addBox(0.3, 4, 0.3, 0x222222, 8, 2, -8);
+    addBox(0.65, 1.5, 0.65, 0x2ecc71, 8, 3.8, -8);
+
+    // Moving traffic cars in busy area
+    for (let i = 0; i < 3; i++) {
+      const tc = addBox(1.9, 1.2, 3.8, [0xe74c3c, 0xf1c40f, 0x1abc9c][i], -2.5, 0.6, -25 + i * 22);
+      trafficCars.push({ mesh: tc, speed: 0.14 + i * 0.03 });
+    }
+
+    // Building (Floors 11 & 10 via elevator)
+    addBox(10, 18, 10, 0xd7ccc8, -14, 9, 20);
+    interactables.push({ x: -9, z: 20, radius: 3, label: '🛗 أسانسير العمارة', action: openElevator });
+
+    // Car in Street
+    carGroup.visible = true;
+    carGroup.position.set(-4, 0, 18);
+    interactables.push({ x: -4, z: 18, radius: 3.5, label: '🚗 اركب العربية', action: enterCar });
+
+    // Single ATM Machine
+    addBox(1.2, 2.2, 1, 0x1565c0, -8.5, 1.1, 9);
+    interactables.push({ x: -7.5, z: 9, radius: 2.5, label: '🏧 ماكينة ATM', action: openATM });
+
+    // Meat Shop & Vegetable Stall (اللحوم والخضار)
+    addBox(8, 5, 8, 0xc0392b, -13, 2.5, -5);
+    interactables.push({ x: -8.5, z: -5, radius: 3, label: '🥩 محل اللحوم (شراء لحمة)', action: () => openMarketModal('meat') });
+    addNPC('المعلم إبراهيم الجزار', 'old_man', 0xffffff, -8.5, -2.5, 'أحلى لحمة بلدي يا مستر مصطفى! الكيلو بـ 380 جنيه.');
+
+    addBox(3.5, 1, 2.2, 0x27ae60, 8.5, 0.5, 5);
+    interactables.push({ x: 8.5, z: 5, radius: 3, label: '🥦 محل الخضار (شراء خضار)', action: () => openMarketModal('veg') });
+    addNPC('أم أحمد (خضار)', 'old_woman', 0x2e7d32, 8.5, 2.5, 'خضار طازة يا أستاذ مصطفى! الكيلو بـ 20 جنيه.');
+
+    // Cafe with Friends (القهوة والصحاب)
+    addBox(8, 4, 8, 0x6d4c41, 13, 2, 15);
+    interactables.push({ x: 8.5, z: 15, radius: 3, label: '☕ القهوة (اقعد مع صحابك)', action: openCafeModal });
+
+    // Car & Moto Showroom + Garage
+    addBox(12, 6, 12, 0x2c3e50, -15, 3, -32);
+    interactables.push({ x: -8.5, z: -32, radius: 3.5, label: '🏎️ معرض العربيات والموتوسيكلات', action: openShowroomModal });
+
+    // Government Primary School
+    addBox(18, 8, 16, 0xf1c40f, 18, 4, -40);
+    interactables.push({ x: 8.5, z: -40, radius: 4, label: '🏫 المدرسة الابتدائية بنين', action: () => loadZone('school', 0, 12) });
+  }
+  else if (zoneName === 'school') {
+    document.getElementById('loc-display').innerText = '🏫 المدرسة الابتدائية بنين';
+    state.gpsTarget = null;
+    document.getElementById('gps-banner').style.display = 'none';
+    addBox(34, 0.2, 34, 0xd7ccc8, 0, 0, 0); // حوش مدرسة حكومية
+    addBox(10, 4, 10, 0xffe082, -10, 2, -8); // لجنة الامتحان
+    interactables.push({ x: -10, z: -2, radius: 3, label: '👀 مراقبة اللجنة', action: openExamWatchModal });
+    addBox(10, 4, 10, 0xb2dfdb, 10, 2, -8); // أوضة التصحيح
+    interactables.push({ x: 10, z: -2, radius: 3, label: '📝 أوضة التصحيح', action: openGradingRoom });
+    addNPC('المديرة عفاف', 'female', 0x6a1b9a, 0, -5, 'صباح الخير يا مستر مصطفى، بالتوفيق في المراقبة والتصحيح.');
+    interactables.push({ x: 0, z: 15, radius: 3, label: '🚪 الخروج للشارع', action: () => loadZone('street', 6, -40) });
+  }
+}
+
+// ================= MODALS & ACTIONS =================
+function openModal(html) {
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('main-modal').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('main-modal').style.display = 'none';
+}
+
+function useTV() {
+  state.tvChannel = (state.tvChannel + 1) % tvPrograms.length;
+  speak(tvPrograms[state.tvChannel], 'young');
+}
+
+function sleepAction() {
+  state.timeMinutes = 480;
+  state.isNight = false;
+  speak('نمت وصحيت الصبح الساعة 8، يلا نبدأ يوم جديد!', 'young');
+}
+
+function openElevator() {
+  openModal(`
+    <div class="modal-header"><h3>🛗 أسانسير العمارة</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <button class="ui-btn" onclick="closeModal(); loadZone('hall11', 0, 2)">الدور 11 (شقتك وعم علي)</button>
+    <button class="ui-btn" onclick="closeModal(); loadZone('apt10', 0, 4)">الدور 10 (شقة أبويا وأمي)</button>
+    <button class="ui-btn green" onclick="closeModal(); loadZone('street', -7, 20)">الدور الأرضي (الشارع)</button>
+  `);
+}
+
+function openTalkModal(targetName = 'الناس', targetVoice = 'young') {
+  openModal(`
+    <div class="modal-header"><h3>💬 تكلم مع ${targetName}</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <button class="ui-btn" onclick="speak('إزيكم عاملين إيه؟', 'young')">إزيكم عاملين إيه؟</button>
+    <button class="ui-btn" onclick="speak('إزيك يا عم علي عامل إيه؟', 'young')">إزيك يا عم علي؟</button>
+    <input type="text" id="custom-say" class="ui-input" placeholder="اكتب جملة ينطقها الصوت...">
+    <button class="ui-btn green" onclick="sayCustom('${targetVoice}')">🗣️ انطق الجملة</button>
+  `);
+}
+
+function talkToNPC(name, voice, greet) {
+  speak(greet, voice);
+  setTimeout(() => openTalkModal(name, voice), 1100);
+}
+
+function sayCustom(targetVoice) {
+  const txt = document.getElementById('custom-say').value.trim();
+  if (!txt) return;
+  speak(txt, 'young');
+  setTimeout(() => {
+    if (txt.includes('زبالة') || txt.includes('حرامي') || txt.includes('نصاب')) {
+      speak('إنت اللي راجل زبالة وقليل الأدب! احترم نفسك!', targetVoice);
+    } else {
+      speak('أهلاً بيك يا مستر مصطفى، تحت أمرك!', targetVoice);
+    }
+  }, 1600);
+}
+
+// Market (Meat & Vegetables)
+function openMarketModal(type) {
+  const isMeat = type === 'meat';
+  const title = isMeat ? '🥩 محل اللحوم' : '🥦 محل الخضار';
+  const price = isMeat ? 380 : 20;
+  openModal(`
+    <div class="modal-header"><h3>${title}</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <p>سعر الكيلو: <b class="money">${price} ج</b></p>
+    <button class="ui-btn green" onclick="buyItem('${type}', 1, ${price})">شراء 1 كيلو (${price} ج)</button>
+    <button class="ui-btn green" onclick="buyItem('${type}', 2, ${price * 2})">شراء 2 كيلو (${price * 2} ج)</button>
+  `);
+}
+function buyItem(type, kg, cost) {
+  if (state.cash < cost) return speak('معكش فلوس كفاية، اسحب من الخزنة أو الـ ATM!', 'young');
+  state.cash -= cost;
+  if (type === 'meat') state.meatKg += kg;
+  else state.vegKg += kg;
+  updateHUD();
+  speak(`تم شراء ${kg} كيلو بنجاح!`, 'young');
+  closeModal();
+}
+
+// Safe, Wallet (Single Visa), & ATM
+function openSafeModal() {
+  openModal(`
+    <div class="modal-header"><h3>🔐 الخزنة</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <p>رصيد الخزنة: <b class="money">${state.safeMoney.toLocaleString()} ج</b></p>
+    <input type="password" id="safe-pass" class="ui-input" placeholder="الباسورد (1111)">
+    <input type="number" id="safe-amt" class="ui-input" placeholder="المبلغ المراد سحبه">
+    <button class="ui-btn green" onclick="withdrawSafe()">سحب</button>
+  `);
+}
+function withdrawSafe() {
+  const p = document.getElementById('safe-pass').value;
+  const amt = parseInt(document.getElementById('safe-amt').value);
+  if (p !== '1111') return speak('الباسورد غلط! الباسورد 1111.', 'young');
+  if (amt > 0 && amt <= state.safeMoney) {
+    state.safeMoney -= amt;
+    state.cash += amt;
+    updateHUD();
+    speak(`تم سحب ${amt.toLocaleString()} جنيه من الخزنة`, 'young');
+    closeModal();
+  }
+}
+
+function openWallet() {
+  openModal(`
+    <div class="modal-header"><h3>👛 المحفظة</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <div class="list-item"><span>🪪 البطاقة الشخصية: مصطفى محمود</span></div>
+    <div class="list-item">
+      <span>💳 الفيزا (${state.visaBalance.toLocaleString()} ج)</span>
+      <button class="ui-btn" style="width:auto" onclick="state.visaInHand = true; speak('طلعت الفيزا في إيدك، روح للـ ATM', 'young'); closeModal();">إخراج الفيزا</button>
+    </div>
+  `);
+}
+
+function openATM() {
+  if (!state.visaInHand) return speak('طلع الفيزا من المحفظة الأول!', 'young');
+  openModal(`
+    <div class="modal-header"><h3>🏧 ماكينة ATM</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <p>رصيد الفيزا: <b class="money">${state.visaBalance.toLocaleString()} ج</b></p>
+    <input type="password" id="atm-pass" class="ui-input" placeholder="الرقم السري (1111)">
+    <input type="number" id="atm-amt" class="ui-input" placeholder="المبلغ المراد سحبه">
+    <button class="ui-btn green" onclick="withdrawATM()">سحب نقدي</button>
+  `);
+}
+function withdrawATM() {
+  const p = document.getElementById('atm-pass').value;
+  const amt = parseInt(document.getElementById('atm-amt').value);
+  if (p !== '1111') return speak('الرقم السري غلط!', 'young');
+  if (amt > 0 && amt <= state.visaBalance) {
+    state.visaBalance -= amt;
+    state.cash += amt;
+    updateHUD();
+    speak(`تم سحب ${amt.toLocaleString()} جنيه من الـ ATM`, 'young');
+    closeModal();
+  }
+}
+
+// Phone & GPS
+function openPhone() {
+  openModal(`
+    <div style="display:flex; justify-content:center;">
+      <div class="phone-frame">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <b>📱 الموبايل</b>
+          <button class="close-btn" onclick="closeModal()">X</button>
+        </div>
+        <div class="app-grid">
+          <div class="app-icon" onclick="openContactsApp()"><span>📞</span>الاتصالات</div>
+          <div class="app-icon" onclick="openGPSApp()"><span>🧭</span>GPS العربية</div>
+          <div class="app-icon" onclick="openGarageApp()"><span>🚗</span>الجراج</div>
+          <div class="app-icon" onclick="openSocialApp()"><span>📰</span>السوشيال</div>
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+function openContactsApp() {
+  let html = `<div class="modal-header"><h3>📞 جهات الاتصال</h3><button class="close-btn" onclick="openPhone()">رجوع</button></div>`;
+  state.contacts.forEach((c, idx) => {
+    html += `<div class="list-item">
+      <div><b>${c.name}</b><br><small>${c.number}</small></div>
+      <button class="ui-btn" style="width:auto" onclick="callContact(${idx})">اتصال 📞</button>
+    </div>`;
+  });
+  openModal(html);
+}
+
+function callContact(idx) {
+  const c = state.contacts[idx];
+  openModal(`
+    <div class="modal-header"><h3>📞 مكالمة ${c.name}</h3><button class="close-btn" onclick="closeModal()">إنهاء</button></div>
+    <input type="text" id="call-msg" class="ui-input" placeholder="اكتب عايز تقول إيه...">
+    <button class="ui-btn green" onclick="sendCallMsg('${c.voice}')">🗣️ قول</button>
+  `);
+}
+
+function sendCallMsg(voice) {
+  const msg = document.getElementById('call-msg').value.trim();
+  if (!msg) return;
+  speak(msg, 'young');
+  setTimeout(() => {
+    if (msg.includes('زبالة') || msg.includes('نصاب')) speak('إنت بتغلط ليه يا قليل الأدب!', voice);
+    else speak('ألو أيوة يا مستر مصطفى، معاك سامعك!', voice);
+  }, 1600);
+}
+
+function openGPSApp() {
+  openModal(`
+    <div class="modal-header"><h3>🧭 شاشة GPS</h3><button class="close-btn" onclick="openPhone()">رجوع</button></div>
+    <input type="text" id="gps-input" class="ui-input" placeholder="اكتب: المدرسة الابتدائية بنين">
+    <button class="ui-btn green" onclick="startGPS()">تحديد المسار</button>
+  `);
+}
+function startGPS() {
+  const q = document.getElementById('gps-input').value.trim();
+  if (q.includes('المدرسة الابتدائية بنين')) {
+    state.gpsTarget = { x: 8.5, z: -40 };
+    document.getElementById('gps-banner').style.display = 'block';
+    speak('تم تحديد المسار إلى المدرسة الابتدائية بنين. اتجه للأمام ثم إلى اليمين.', 'gps');
+    closeModal();
+  } else {
+    speak('اكتب المدرسة الابتدائية بنين لتحديد المسار.', 'gps');
+  }
+}
+
+function openSocialApp() {
+  openModal(`
+    <div class="modal-header"><h3>📰 السوشيال</h3><button class="close-btn" onclick="openPhone()">رجوع</button></div>
+    <div class="list-item">🔥 أخبار الشارع والمدارس متجددة يومياً.</div>
+    <div class="list-item">☕ قعدة الصحاب على القهوة بعد التصحيح.</div>
+  `);
+}
+
+// Showroom, Garage & Car
+function openShowroomModal() {
+  const vehicles = [
+    { name: 'كارياسو سبورت (Kariaso Sport)', price: 450000, speed: 0.56, color: 0xe74c3c, moto: false },
+    { name: 'لادا معدلة (Lada Pro)', price: 180000, speed: 0.44, color: 0xf1c40f, moto: false },
+    { name: 'موتوسيكل ريس بوجيه (Bugie Race)', price: 120000, speed: 0.65, color: 0x2ecc71, moto: true },
+    { name: 'موتوسيكل شعبي (Shabi 150)', price: 35000, speed: 0.40, color: 0x9b59b6, moto: true }
+  ];
+  let html = `<div class="modal-header"><h3>🏎️ المعرض والجراج</h3><button class="close-btn" onclick="closeModal()">X</button></div>`;
+  vehicles.forEach(v => {
+    html += `<div class="list-item">
+      <div><b>${v.name}</b><br>السعر: ${v.price.toLocaleString()} ج</div>
+      <button class="ui-btn green" style="width:auto" onclick="buyVehicle('${v.name}', ${v.price}, ${v.speed}, ${v.color}, ${v.moto})">شراء</button>
+    </div>`;
+  });
+  html += `<button class="ui-btn orange" onclick="payGarage()">🅿️ دفع شهرية الجراج (500 ج)</button>`;
+  openModal(html);
+}
+
+function buyVehicle(name, price, speed, color, moto) {
+  if (state.cash < price) return speak('معكش كاش كفاية، اسحب من الخزنة أو الـ ATM!', 'young');
+  state.cash -= price;
+  state.ownedVehicles.push({ name, speed, color, moto });
+  state.currentVehicle = state.ownedVehicles.length - 1;
+  buildCarMesh(color, moto);
+  updateHUD();
+  speak(`مبروك! اشتريت ${name} وبقت في الجراج!`, 'young');
+  closeModal();
+}
+
+function payGarage() {
+  if (state.cash >= 500) {
+    state.cash -= 500;
+    updateHUD();
+    speak('تم دفع شهرية الجراج 500 جنيه', 'young');
+  }
+}
+
+function openGarageApp() {
+  let html = `<div class="modal-header"><h3>🚗 الجراج</h3><button class="close-btn" onclick="openPhone()">رجوع</button></div>`;
+  state.ownedVehicles.forEach((v, idx) => {
+    html += `<div class="list-item"><span>${v.name}</span><button class="ui-btn" style="width:auto" onclick="selectVehicle(${idx})">اختيار</button></div>`;
+  });
+  openModal(html);
+}
+
+function selectVehicle(idx) {
+  state.currentVehicle = idx;
+  const v = state.ownedVehicles[idx];
+  buildCarMesh(v.color, v.moto);
+  speak(`تم اختيار ${v.name}`, 'young');
+  closeModal();
+}
+
+function enterCar() {
+  state.inCar = !state.inCar;
+  playerGroup.visible = !state.inCar;
+  if (state.inCar) speak('ركبت العربية، افتح الموبايل وشغل الـ GPS لو حابب', 'young');
+  else playerGroup.position.set(carGroup.position.x + 2.2, 0, carGroup.position.z);
+}
+
+// School & Grading
+function openExamWatchModal() {
+  openModal(`
+    <div class="modal-header"><h3>👀 مراقبة اللجنة</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <p>أنت مراقب في مدرسة حكومية، راقب الطلاب أو افتح موبايلك.</p>
+    <button class="ui-btn" onclick="openPhone()">📱 افتح الموبايل</button>
+    <button class="ui-btn green" onclick="closeModal(); openGradingRoom()">📝 روح أوضة التصحيح</button>
+  `);
+}
+
+let marks = [0, 0, 0, 0, 0];
+function openGradingRoom() {
+  marks = [0, 0, 0, 0, 0];
+  const questions = [
+    { q: '1. عاصمة مصر هي القاهرة', ans: 'صح' },
+    { q: '2. الأسماء الخمسة تُرفع بالواو', ans: 'صح' },
+    { q: '3. 6 × 7 = 45', ans: 'غلط' },
+    { q: '4. كان وأخواتها ترفع المبتدأ', ans: 'صح' },
+    { q: '5. الإسكندرية على البحر الأحمر', ans: 'غلط' }
+  ];
+  let qHtml = '';
+  questions.forEach((item, i) => {
+    qHtml += `<div class="q-row">
+      <div style="text-align:right"><b>${item.q}</b><br><small style="color:#00695c">الإجابة: ${item.ans}</small></div>
+      <div class="mark-box" id="mbox-${i}" onclick="toggleMark(${i})"></div>
+    </div>`;
+  });
+
+  openModal(`
+    <div class="modal-header"><h3>📝 مكتب التصحيح</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <button class="ui-btn orange" onclick="speak('أححح.. كوباية شاي مظبوطة!', 'young')">☕ اشرب بق شاي</button>
+    <div class="exam-paper">
+      <div style="display:flex; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:6px; margin-bottom:8px;">
+        <span><b>الطالب:</b> كريم طارق</span>
+        <span><b>سنة:</b> 6 ابتدائي</span>
+        <span><b>فصل:</b> 6/2</span>
+      </div>
+      <small style="color:#555">ضغطة واحدة (✓) وضغطتان (✗)</small>
+      ${qHtml}
+      <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
+        <div id="grade-result" style="font-weight:bold; font-size:15px; color:#c0392b;">التقدير: لم يكتمل</div>
+        <button class="ui-btn green" style="width:auto" onclick="finishPaper()">اعتماد الدرجة</button>
+      </div>
+    </div>
+  `);
+}
+
+function toggleMark(i) {
+  marks[i] = (marks[i] + 1) % 3;
+  const box = document.getElementById(`mbox-${i}`);
+  if (marks[i] === 1) { box.innerText = '✓'; box.style.color = 'green'; }
+  else if (marks[i] === 2) { box.innerText = '✗'; box.style.color = 'red'; }
+  else { box.innerText = ''; }
+
+  const score = marks.filter(m => m === 1).length;
+  let grade = score <= 2 ? 'راسب 🔴' : score === 3 ? 'مقبول 🟡' : score === 4 ? 'جيد 🔵' : 'ممتاز 🟢';
+  document.getElementById('grade-result').innerText = `الدرجة: ${score}/5 (${grade})`;
+}
+
+function finishPaper() {
+  state.cash += 250;
+  updateHUD();
+  speak('تم تصحيح الورقة وأخدت مكافأة 250 جنيه!', 'young');
+  openGradingRoom();
+}
+
+function openCafeModal() {
+  openModal(`
+    <div class="modal-header"><h3>☕ القهوة مع الصحاب</h3><button class="close-btn" onclick="closeModal()">X</button></div>
+    <p>قاعد مع صحابك (محمد، أحمد، يوسف، مروان).</p>
+    <button class="ui-btn" onclick="speak('واحد شاي بالنعناع وواحد قهوة يا معلم!', 'young')">🍵 اطلب مشروب</button>
+    <button class="ui-btn green" onclick="speak('أحلى قعدة مع الصحاب والله!', 'young')">🗣️ اتكلم مع صحابك</button>
+  `);
+}
+
+// ================= JOYSTICK & LOOP =================
+let joyVec = { x: 0, y: 0 };
+const joyZone = document.getElementById('joy-zone');
+const joyKnob = document.getElementById('joy-knob');
+
+function handleJoy(e) {
+  e.preventDefault();
+  const touch = e.touches ? e.touches[0] : e;
+  const rect = joyZone.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = touch.clientX - cx;
+  let dy = touch.clientY - cy;
+  const dist = Math.min(Math.hypot(dx, dy), 40);
+  const angle = Math.atan2(dy, dx);
+  joyKnob.style.left = (35 + Math.cos(angle) * dist) + 'px';
+  joyKnob.style.top = (35 + Math.sin(angle) * dist) + 'px';
+  joyVec.x = (Math.cos(angle) * dist) / 40;
+  joyVec.y = (Math.sin(angle) * dist) / 40;
+}
+function resetJoy() {
+  joyKnob.style.left = '35px';
+  joyKnob.style.top = '35px';
+  joyVec = { x: 0, y: 0 };
+}
+joyZone.addEventListener('touchstart', handleJoy);
+joyZone.addEventListener('touchmove', handleJoy);
+joyZone.addEventListener('touchend', resetJoy);
+
+let activeAction = null;
+function triggerInteract() { if (activeAction) activeAction(); }
+
+function updateHUD() {
+  document.getElementById('cash-val').innerText = state.cash.toLocaleString();
+  document.getElementById('meat-val').innerText = state.meatKg;
+  document.getElementById('veg-val').innerText = state.vegKg;
+}
+
+setInterval(() => {
+  state.timeMinutes += state.isNight ? 2.4 : 0.6;
+  if (state.timeMinutes >= 1440) state.timeMinutes = 0;
+  const h = Math.floor(state.timeMinutes / 60);
+  const m = Math.floor(state.timeMinutes % 60);
+  state.isNight = (h >= 20 || h < 6);
+  const icon = state.isNight ? '🌙' : '☀️';
+  const ampm = h >= 12 ? 'م' : 'ص';
+  const h12 = h % 12 || 12;
+  document.getElementById('time-display').innerText = `${icon} ${String(h12).padStart(2,'0')}:${String(m).padStart(2,'0')} ${ampm}`;
+  scene.background.setHex(state.isNight ? 0x0b1021 : 0x87ceeb);
+  scene.fog.color.setHex(state.isNight ? 0x0b1021 : 0x87ceeb);
+}, 1000);
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  trafficCars.forEach(tc => {
+    tc.mesh.position.z += tc.speed;
+    if (tc.mesh.position.z > 55) tc.mesh.position.z = -55;
+  });
+
+  const activeObj = state.inCar ? carGroup : playerGroup;
+  const speed = state.inCar ? state.ownedVehicles[state.currentVehicle].speed : 0.16;
+
+  if (Math.abs(joyVec.x) > 0.05 || Math.abs(joyVec.y) > 0.05) {
+    activeObj.position.x += joyVec.x * speed;
+    activeObj.position.z += joyVec.y * speed;
+    activeObj.rotation.y = Math.atan2(joyVec.x, joyVec.y);
+  }
+
+  camera.position.lerp(
+    new THREE.Vector3(activeObj.position.x, activeObj.position.y + (state.inCar ? 7 : 5.5), activeObj.position.z + (state.inCar ? 10 : 7.5)),
+    0.12
+  );
+  camera.lookAt(activeObj.position.x, activeObj.position.y + 1, activeObj.position.z);
+
+  let found = null;
+  for (const item of interactables) {
+    const d = Math.hypot(activeObj.position.x - item.x, activeObj.position.z - item.z);
+    if (d <= item.radius) { found = item; break; }
+  }
+  const btn = document.getElementById('interact-btn');
+  if (found) {
+    btn.style.display = 'flex';
+    btn.innerText = found.label;
+    activeAction = found.action;
+  } else if (state.inCar) {
+    btn.style.display = 'flex';
+    btn.innerText = '🚶 انزل من العربية';
+    activeAction = enterCar;
+  } else {
+    btn.style.display = 'none';
+    activeAction = null;
+  }
+
+  if (state.gpsTarget && state.location === 'street') {
+    const dist = Math.hypot(activeObj.position.x - state.gpsTarget.x, activeObj.position.z - state.gpsTarget.z);
+    if (dist < 6) {
+      speak('لقد وصلت إلى المدرسة الابتدائية بنين!', 'gps');
+      state.gpsTarget = null;
+      document.getElementById('gps-banner').style.display = 'none';
+    } else {
+      const dir = activeObj.position.z > state.gpsTarget.z ? 'اتجه للأمام ثم يميناً' : 'اتجه للخلف';
+      document.getElementById('gps-banner').innerText = `🧭 المدرسة الابتدائية بنين (${Math.round(dist)}م) - ${dir}`;
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+loadZone('apt11', 0, 0);
+updateHUD();
+animate();
+</script>
+</body>
+</html>
